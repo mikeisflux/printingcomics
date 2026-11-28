@@ -3,31 +3,29 @@ import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-route
 import { useAuth, type CurrentUser } from '../store/auth';
 import { api } from '../api/client';
 import { DialogProvider, ToastProvider } from './admin/ui';
-import { GENERAL_KEYS, PERMISSIONS, can, canPath, permissionForPath, podOnly } from '../lib/permissions';
+import { PERMISSIONS, can, canPath, permissionForPath } from '../lib/permissions';
 
 /** Counts that mean "someone is waiting on you", shown as badges in the nav. */
-interface Waiting { orders: number; inbox: number; reviews: number; pod: number }
+interface Waiting { orders: number; inbox: number; reviews: number }
 
 function useWaiting(user: CurrentUser): Waiting {
-  const [w, setW] = useState<Waiting>({ orders: 0, inbox: 0, reviews: 0, pod: 0 });
-  const general = GENERAL_KEYS.some((k) => can(user, k));
-  const pod = can(user, 'pod');
+  const [w, setW] = useState<Waiting>({ orders: 0, inbox: 0, reviews: 0 });
+  const general = PERMISSIONS.some((p) => can(user, p.key));
   useEffect(() => {
     let alive = true;
     const tick = async () => {
       try {
-        const [d, r, p] = await Promise.all([
+        const [d, r] = await Promise.all([
           general ? api.get<{ counts: { awaitingFulfillment: number; unreadInbox: number } }>('/admin/dashboard').catch(() => null) : null,
           general && can(user, 'marketing') ? api.get<{ counts: Record<string, number> }>('/admin/reviews?status=pending').catch(() => ({ counts: {} as Record<string, number> })) : null,
-          pod ? api.get<{ counts: { toReview: number; retailersPending: number } }>('/admin/pod/overview').catch(() => null) : null,
         ]);
-        if (alive) setW({ orders: d?.counts.awaitingFulfillment ?? 0, inbox: d?.counts.unreadInbox ?? 0, reviews: r?.counts.pending ?? 0, pod: (p?.counts.toReview ?? 0) + (p?.counts.retailersPending ?? 0) });
+        if (alive) setW({ orders: d?.counts.awaitingFulfillment ?? 0, inbox: d?.counts.unreadInbox ?? 0, reviews: r?.counts.pending ?? 0 });
       } catch { /* badges are a convenience; never block the admin on them */ }
     };
     void tick();
     const t = window.setInterval(tick, 60_000);
     return () => { alive = false; window.clearInterval(t); };
-  }, [general, pod, user]);
+  }, [general, user]);
   return w;
 }
 
@@ -65,8 +63,6 @@ export function AdminLayout() {
   // A seeded or invited account signs in with a starter password and must
   // choose its own before it sees anything here.
   if (user.hasPassword === false) return <Navigate to={`/account/setup?next=${encodeURIComponent(pathname)}`} replace />;
-  // A Distribution admin has no store dashboard: the section is their home.
-  if (podOnly(user) && (pathname === '/admin' || pathname === '/admin/')) return <Navigate to={can(user, 'pod') ? '/admin/pod' : '/admin/pod/preflight'} replace />;
 
   return (
     <ToastProvider>
@@ -99,18 +95,16 @@ function AreaGuard({ user, children }: { user: CurrentUser; children: ReactNode 
 function Sidebar({ user, onLogout }: { user: CurrentUser; onLogout: () => void }) {
   const waiting = useWaiting(user);
   const show = (key: Parameters<typeof can>[1]) => can(user, key);
-  const onlyPod = podOnly(user);
   const sales = show('orders') || show('fulfillment') || show('customers') || show('marketing');
   const catalog = show('products') || show('marketing');
   const marketing = show('email') || show('marketing');
   const partners = show('partners');
   const system = show('settings') || show('users');
-  const pod = show('pod') || show('preflight');
   return (
     <aside className="admin-side">
-      <div className="brand">{onlyPod ? 'Distribution' : 'Printing Comics'}</div>
+      <div className="brand">Printing Comics</div>
       <nav>
-        {!onlyPod && <Item to="/admin" end>Dashboard</Item>}
+        <Item to="/admin" end>Dashboard</Item>
 
         {sales && <div className="group">Sales</div>}
         {show('orders') && <Item to="/admin/orders" badge={waiting.orders}>Orders</Item>}
@@ -133,36 +127,16 @@ function Sidebar({ user, onLogout }: { user: CurrentUser; onLogout: () => void }
         {show('partners') && <Item to="/admin/partners">Partners</Item>}
         {show('partners') && <Item to="/admin/api-keys">API Keys</Item>}
 
-        {pod && <div className="group">Distribution</div>}
-        {show('pod') && <Item to="/admin/pod" end badge={waiting.pod}>Overview</Item>}
-        {show('pod') && <Item to="/admin/pod/listings">Listings</Item>}
-        {show('pod') && <Item to="/admin/pod/publishers">Publishers</Item>}
-        {show('pod') && <Item to="/admin/pod/cycles">Catalog cycles</Item>}
-        {show('pod') && <Item to="/admin/pod/retailers">Retailers</Item>}
-        {show('pod') && <Item to="/admin/pod/orders">Orders</Item>}
-        {show('pod') && <Item to="/admin/pod/fulfillment">Fulfillment</Item>}
-        {show('pod') && <Item to="/admin/pod/production">Production</Item>}
-        {show('pod') && <Item to="/admin/pod/purchase-orders">Purchase orders</Item>}
-        {show('pod') && <Item to="/admin/pod/inventory">Inventory</Item>}
-        {show('pod') && <Item to="/admin/pod/returns">Returns</Item>}
-        {show('pod') && <Item to="/admin/pod/payouts">Payouts</Item>}
-        {show('pod') && <Item to="/admin/pod/files">Files</Item>}
-        {show('pod') && <Item to="/admin/pod/barcodes">Barcodes</Item>}
-        {(show('pod') || show('preflight')) && <Item to="/admin/pod/preflight">Preflight</Item>}
-        {show('pod') && <Item to="/admin/pod/analytics">Analytics</Item>}
-        {show('pod') && <Item to="/admin/pod/activity">Activity</Item>}
-        {show('pod') && <Item to="/admin/pod/settings">Distribution settings</Item>}
-
         {system && <div className="group">System</div>}
         {show('users') && <Item to="/admin/users">Users &amp; access</Item>}
         {show('settings') && <Item to="/admin/settings">Settings</Item>}
         {show('settings') && <Item to="/admin/security">Security</Item>}
       </nav>
       <div style={{ padding: '.5rem 1.5rem' }}>
-        <a href={onlyPod ? '/distribution' : '/'} style={{ color: '#ddd', fontSize: '.85rem' }}>← {onlyPod ? 'View the program page' : 'View the store'}</a>
+        <a href="/" style={{ color: '#ddd', fontSize: '.85rem' }}>← View the store</a>
       </div>
       <div style={{ marginTop: 'auto', padding: '1rem 1.5rem', borderTop: '1px solid #333' }}>
-        <div style={{ fontSize: '.8rem', color: '#aaa', overflowWrap: 'anywhere' }}>{user.email}<div style={{ fontSize: '.7rem', textTransform: 'uppercase', letterSpacing: '.05em' }}>{user.role === 'ADMIN' ? 'Admin' : onlyPod ? 'Distribution admin' : 'Staff'}</div></div>
+        <div style={{ fontSize: '.8rem', color: '#aaa', overflowWrap: 'anywhere' }}>{user.email}<div style={{ fontSize: '.7rem', textTransform: 'uppercase', letterSpacing: '.05em' }}>{user.role === 'ADMIN' ? 'Admin' : 'Staff'}</div></div>
         <button
           className="btn secondary sm"
           style={{ marginTop: '.5rem', width: '100%', color: '#fff', borderColor: '#fff' }}

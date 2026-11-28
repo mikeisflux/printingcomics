@@ -66,46 +66,6 @@ import { AdminSiteDiscounts } from './pages/admin/SiteDiscounts';
 import { AdminCoupons } from './pages/admin/Coupons';
 import { AdminReviews } from './pages/admin/Reviews';
 
-import { PrintOnDemand } from './pages/pod/PrintOnDemand';
-import { PodCatalog } from './pages/pod/PodCatalog';
-import { PodTitle } from './pages/pod/PodTitle';
-import { PodApply } from './pages/pod/PodApply';
-import { PublisherLayout, PublisherDashboard, PublisherListings, PublisherListingEdit, PublisherPurchaseOrders, PublisherStatements } from './pages/pod/PublisherPortal';
-import { RetailerLayout, RetailerDashboard, RetailerOrders } from './pages/pod/RetailerPortal';
-import { RetailerCatalog } from './pages/pod/RetailerCatalog';
-import { RetailerProfile, RetailerDownloads, RetailerReturns, RetailerShipments } from './pages/pod/RetailerPortalMore';
-import { RetailerIntegrations } from './pages/pod/RetailerIntegrations';
-import { PodPosGuide } from './pages/pod/PodPosGuide';
-import { PublisherFiles, PublisherProfile, PublisherBarcodes, PublisherPrintOrders, PublisherResources } from './pages/pod/PublisherPortalMore';
-import { Navigate, useLocation } from 'react-router-dom';
-
-/** The publisher portal used to live at /partner; emailed deep links keep their page. */
-function RedirectToPublisher() {
-  const { pathname, search, hash } = useLocation();
-  return <Navigate to={`${pathname.replace(/^\/partner/, '/publisher')}${search}${hash}`} replace />;
-}
-
-/** The program launched at /print-on-demand; old links land on the same page under /distribution. */
-function RedirectToDistribution() {
-  const { pathname, search, hash } = useLocation();
-  return <Navigate to={`${pathname.replace(/^\/print-on-demand/, '/distribution')}${search}${hash}`} replace />;
-}
-import { PodLayout } from './pages/admin/pod/PodLayout';
-import { PodDashboard } from './pages/admin/pod/PodDashboard';
-import { PodListings, PodListingDetail } from './pages/admin/pod/PodListings';
-import { PodCycles, PodCycleDetail } from './pages/admin/pod/PodCycles';
-import { PodRetailers, PodRetailerDetail } from './pages/admin/pod/PodRetailers';
-import { PodProduction, PodPurchaseOrders } from './pages/admin/pod/PodProduction';
-import { PodPayouts } from './pages/admin/pod/PodPayouts';
-import { PodPreflight } from './pages/admin/pod/PodPreflight';
-import { PodSettings } from './pages/admin/pod/PodSettings';
-import { PodPublishers, PodPublisherDetail } from './pages/admin/pod/PodPublishers';
-import { PodOrders, PodFulfillment } from './pages/admin/pod/PodOrders';
-import { PodReturns, PodFiles, PodBarcodes, PodInventory, PodAnalytics, PodActivity } from './pages/admin/pod/PodMore';
-import { PodCatalogPrint } from './pages/admin/pod/PodCatalogPrint';
-import { PublisherHandbook } from './pages/pod/PublisherHandbook';
-import { PodPublisherPage } from './pages/pod/PodPublisherPage';
-
 export const router = createBrowserRouter([
   {
     path: '/',
@@ -148,52 +108,6 @@ export const router = createBrowserRouter([
         ],
       },
       { path: 'crowdfunding', element: <Crowdfunding /> },
-      // Distribution: the program page, catalog, applications, and the
-      // publisher and retailer portals (styles/pod.css, lib/pod.ts).
-      { path: 'distribution', element: <PrintOnDemand /> },
-      { path: 'distribution/catalog', element: <PodCatalog /> },
-      { path: 'distribution/catalog/:key', element: <PodTitle /> },
-      { path: 'distribution/apply', element: <PodApply /> },
-      { path: 'distribution/handbook', element: <PublisherHandbook /> },
-      { path: 'distribution/pos', element: <PodPosGuide /> },
-      { path: 'distribution/publishers/:slug', element: <PodPublisherPage /> },
-      { path: 'print-on-demand', element: <RedirectToDistribution /> },
-      { path: 'print-on-demand/*', element: <RedirectToDistribution /> },
-      {
-        path: 'publisher',
-        element: <PublisherLayout />,
-        children: [
-          { index: true, element: <PublisherDashboard /> },
-          { path: 'listings', element: <PublisherListings /> },
-          { path: 'listings/:id', element: <PublisherListingEdit /> },
-          { path: 'purchase-orders', element: <PublisherPurchaseOrders /> },
-          { path: 'purchase-orders/:id', element: <PublisherPurchaseOrders /> },
-          { path: 'statements', element: <PublisherStatements /> },
-          { path: 'statements/:id', element: <PublisherStatements /> },
-          { path: 'files', element: <PublisherFiles /> },
-          { path: 'assets', element: <PublisherProfile /> },
-          { path: 'barcodes', element: <PublisherBarcodes /> },
-          { path: 'print-orders', element: <PublisherPrintOrders /> },
-          { path: 'resources', element: <PublisherResources /> },
-        ],
-      },
-      // The portal used to live at /partner.
-      { path: 'partner/*', element: <RedirectToPublisher /> },
-      {
-        path: 'retailer',
-        element: <RetailerLayout />,
-        children: [
-          { index: true, element: <RetailerDashboard /> },
-          { path: 'catalog', element: <RetailerCatalog /> },
-          { path: 'orders', element: <RetailerOrders /> },
-          { path: 'orders/:number', element: <RetailerOrders /> },
-          { path: 'returns', element: <RetailerReturns /> },
-          { path: 'shipments', element: <RetailerShipments /> },
-          { path: 'downloads', element: <RetailerDownloads /> },
-          { path: 'integrations', element: <RetailerIntegrations /> },
-          { path: 'profile', element: <RetailerProfile /> },
-        ],
-      },
       { path: 'about', element: <About /> },
       { path: 'terms', element: <Terms /> },
       { path: 'contact', element: <Contact /> },
@@ -236,35 +150,6 @@ export const router = createBrowserRouter([
       { path: 'fulfillment', element: <AdminFulfillment /> },
       { path: 'security', element: <AdminSecurity /> },
       { path: 'api-keys', element: <AdminApiKeys /> },
-      {
-        path: 'pod',
-        element: <PodLayout />,
-        children: [
-          { index: true, element: <PodDashboard /> },
-          { path: 'listings', element: <PodListings /> },
-          { path: 'listings/:id', element: <PodListingDetail /> },
-          { path: 'cycles', element: <PodCycles /> },
-          { path: 'cycles/:id', element: <PodCycleDetail /> },
-          { path: 'retailers', element: <PodRetailers /> },
-          { path: 'retailers/:id', element: <PodRetailerDetail /> },
-          { path: 'production', element: <PodProduction /> },
-          { path: 'purchase-orders', element: <PodPurchaseOrders /> },
-          { path: 'payouts', element: <PodPayouts /> },
-          { path: 'preflight', element: <PodPreflight /> },
-          { path: 'settings', element: <PodSettings /> },
-          { path: 'publishers', element: <PodPublishers /> },
-          { path: 'publishers/:id', element: <PodPublisherDetail /> },
-          { path: 'orders', element: <PodOrders /> },
-          { path: 'fulfillment', element: <PodFulfillment /> },
-          { path: 'inventory', element: <PodInventory /> },
-          { path: 'returns', element: <PodReturns /> },
-          { path: 'files', element: <PodFiles /> },
-          { path: 'barcodes', element: <PodBarcodes /> },
-          { path: 'analytics', element: <PodAnalytics /> },
-          { path: 'activity', element: <PodActivity /> },
-          { path: 'cycles/:id/print', element: <PodCatalogPrint /> },
-        ],
-      },
       { path: 'partners', element: <AdminPartners /> },
       { path: 'partners/:id', element: <AdminPartnerDetail /> },
       { path: 'settings', element: <AdminSettings /> },
@@ -273,5 +158,5 @@ export const router = createBrowserRouter([
       { path: 'reviews', element: <AdminReviews /> },
     ],
   },
-  { path: '*', element: <StoreLayout />, children: [{ index: true, element: <NotFound /> }] },
+  { path: '*', element: <StoreLayout />, children: [{ path: '*', element: <NotFound /> }] },
 ]);

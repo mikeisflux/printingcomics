@@ -11,10 +11,6 @@ export interface CurrentUser {
   hasPassword?: boolean;
   /** Admin areas this account may use (every area for an admin). */
   permissions?: string[];
-  /** Distribution: the publisher this account belongs to, if any. */
-  partner?: { name: string; status: string } | null;
-  /** Distribution: the comic shop this account belongs to, if any. */
-  retailer?: { name: string; status: string } | null;
 }
 
 interface AuthState {

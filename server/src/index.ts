@@ -6,7 +6,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
 import path from 'node:path';
-import { podFileAccess, podFileInline, uploadPathIsPlain } from './lib/pod/file-access.js';
+import { uploadPathIsPlain } from './lib/upload-paths.js';
 
 import { config } from './config.js';
 import { attachSession } from './middleware/auth.js';
@@ -41,8 +41,6 @@ import easypostWebhookRoutes from './routes/webhooks/easypost.js';
 import adjustmentRoutes from './routes/adjustments.js';
 import previewRoutes from './routes/previews.js';
 import v1Routes from './routes/v1/index.js';
-import { retailerApi } from './routes/pod.js';
-import podRoutes from './routes/pod.js';
 import { attachAllGuestOrders } from './lib/customer-accounts.js';
 import { normalizeStoredMethodNames } from './lib/method-names.js';
 import { backfillEmailThreads } from './lib/email-threads.js';
@@ -109,16 +107,7 @@ app.use('/api/previews', previewRoutes);
 app.use('/api/webhooks/mailgun', mailgunWebhookRoutes);
 app.use('/api/webhooks/paypal', paypalWebhookRoutes);
 app.use('/api/webhooks/easypost', easypostWebhookRoutes);
-app.use('/api/pod', podRoutes);
 app.use('/api/admin', adminRoutes);
-
-// A comic shop's POS integration: the retailer portal's API under a stable
-// path, authenticated with the shop's integration key (routes/pod.ts).
-app.use(
-  '/api/v1/retail',
-  rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false, keyGenerator: (req: any) => req.retailer?.id ?? req.ip }),
-  retailerApi,
-);
 
 // Public, key-authenticated developer API (orders, catalog, pricing,
 // shipping). Heavier rate limit since integrators may bulk-submit orders.
@@ -136,8 +125,8 @@ app.use(
 );
 
 // Nothing under /uploads may be addressed with a trick path. The gates below
-// are prefix gates, so a path that only resolves to /uploads/pod once decoded
-// or normalized (`/uploads/customer/..%2Fpod/x`, `/uploads//pod/x`) is
+// are prefix gates, so a path that only resolves to /uploads/partner once decoded
+// or normalized (`/uploads/customer/..%2Fpartner/x`, `/uploads//partner/x`) is
 // refused outright instead of being resolved after the gate has passed.
 app.use('/uploads', (req, res, next) => {
   if (!uploadPathIsPlain(req.path)) return res.status(404).json({ error: 'Not found' });
@@ -160,24 +149,6 @@ app.use('/uploads/partner', async (req, res, next) => {
     return res.status(403).json({ error: 'Invalid access token' });
   }
   next();
-});
-
-// Distribution files: who may open what lives in lib/pod/file-access.ts,
-// shared with /api/files so the two never disagree. Anything that is not a
-// PDF or an image is handed over as a download, never shown inline.
-app.use('/uploads/pod', async (req, res, next) => {
-  const filename = path.basename(req.path);
-  const { prisma: db } = await import('./db.js');
-  const media = await db.mediaFile.findUnique({ where: { filename }, select: { tags: true, partnerId: true, mimeType: true } });
-  if (!media) return res.status(404).json({ error: 'Not found' });
-  if (!podFileInline(media.mimeType)) res.locals.attachment = true;
-  const verdict = await podFileAccess(media, req.session);
-  if (verdict === 'public' || verdict === 'allow') {
-    if (verdict === 'allow') res.setHeader('Cache-Control', 'private, no-store');
-    return next();
-  }
-  if (verdict === 'sign-in') return res.status(403).json({ error: 'Sign in to open this file' });
-  return res.status(403).json({ error: 'This file is not yours to open' });
 });
 
 // Every uploaded file is stored under a randomized key, so downloads would

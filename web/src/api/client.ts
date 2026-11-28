@@ -1,5 +1,3 @@
-import { viewAsHeaders } from '../lib/view-as';
-
 const BASE = '/api';
 
 export class ApiError extends Error {
@@ -13,7 +11,6 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      ...(path.startsWith('/pod') ? viewAsHeaders() : {}),
       ...(init.headers ?? {}),
     },
     ...init,
@@ -28,7 +25,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 /** A multipart POST (files + fields); the browser sets the content type and boundary. */
 async function requestForm<T>(path: string, form: FormData): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, { method: 'POST', credentials: 'include', headers: path.startsWith('/pod') ? viewAsHeaders() : {}, body: form });
+  const res = await fetch(`${BASE}${path}`, { method: 'POST', credentials: 'include', body: form });
   if (!res.ok) {
     const body = await res.json().catch(() => ({ error: res.statusText }));
     throw new ApiError(res.status, body.error ?? 'Request failed', body.details ?? body);

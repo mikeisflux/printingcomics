@@ -404,11 +404,8 @@ export async function orderPayLink(orderId: string, number: string): Promise<str
  * already in flight (an eCheck clearing), which must not be paid twice.
  */
 export async function orderPayable(order: { id: string; source: string | null; status: string; paymentStatus: string; totalCents: number }): Promise<boolean> {
-  // Staff-placed orders are paid before anything prints. Wholesale (retailer)
-  // orders are billed later: shipping is set when the boxes are packed, so an
-  // order may well have shipped before the shop pays its invoice.
-  const open = order.source === 'retailer' ? ['PENDING', 'SHIPPED', 'DELIVERED'].includes(order.status) : order.status === 'PENDING';
-  if (!((order.source === 'admin' || order.source === 'retailer') && open && order.paymentStatus === 'PENDING' && order.totalCents > 0)) return false;
+  // Staff-placed orders are paid before anything prints.
+  if (!(order.source === 'admin' && order.status === 'PENDING' && order.paymentStatus === 'PENDING' && order.totalCents > 0)) return false;
   const pending = await prisma.payment.findMany({ where: { orderId: order.id, status: 'PENDING' }, select: { rawPayload: true } });
   return !pending.some((p) => p.rawPayload != null);
 }

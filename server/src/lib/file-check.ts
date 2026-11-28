@@ -8,7 +8,7 @@
 import { inspectPdfContent, MAX_PDF_VERSION, MIN_IMAGE_PPI, TARGET_IMAGE_PPI, type ContentInspection, type ContentProblem } from './pdf-inspect.js';
 import { BLEED_IN, inches, inspectPrintPdf, pageSizeFor, type Inspection, type TrimSpec } from './print-specs.js';
 import type { PrintFileKind } from './print-files.js';
-import { readPdfPages } from './pod/preflight.js';
+import { readPdfPages } from './pdf-pages.js';
 
 export type CheckStatus = 'pass' | 'fail' | 'info';
 export interface FileCheck { id: string; label: string; status: CheckStatus; detail: string; reason?: string }

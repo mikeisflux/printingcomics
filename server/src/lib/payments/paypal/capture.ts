@@ -91,8 +91,8 @@ export async function capturePaypalOrder(paypalOrderId: string): Promise<Capture
   }
 
   if (status === 'COMPLETED') {
-    // CAS: only mark PAID once. A wholesale order that already shipped keeps
-    // its shipped status; only a waiting order moves to PAID.
+    // CAS: only mark PAID once. An order that already shipped keeps its
+    // shipped status; only a waiting order moves to PAID.
     const before = await prisma.order.findUnique({ where: { id: payment.orderId }, select: { status: true } });
     const cas = await prisma.order.updateMany({
       where: { id: payment.orderId, paymentStatus: 'PENDING' },
@@ -126,8 +126,7 @@ export async function capturePaypalOrder(paypalOrderId: string): Promise<Capture
           message: 'Order marked paid after successful capture',
         },
       });
-      // Fire the receipt (storefront confirmation, or the wholesale receipt
-      // for a shop). Failures are logged as events by the lib.
+      // Fire the receipt. Failures are logged as events by the lib.
       void sendPaidReceipt(payment.orderId);
       // If this order was submitted by a partner, fire order.paid so the
       // partner's system learns about the capture without polling.

@@ -13,7 +13,7 @@
  * The reason keys match the "Request new file" list (lib/file-requests.ts),
  * so the automatic refusal and a staff request read the same way.
  */
-import { readPdfPages } from './pod/preflight.js';
+import { readPdfPages } from './pdf-pages.js';
 import type { PrintFileKind } from './print-files.js';
 
 export const BLEED_IN = 0.125;

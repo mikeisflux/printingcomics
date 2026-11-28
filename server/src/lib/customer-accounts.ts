@@ -28,17 +28,6 @@ export async function attachOrdersToUser(userId: string, email: string): Promise
   return r.count;
 }
 
-/**
- * The customer account a portal (publisher or shop) seat is given to. A staff
- * or admin account is never handed a seat: a seat comes with sign-in links,
- * and a link into an admin account would be a way in for whoever holds it.
- */
-export async function ensurePortalAccount(email: string, names?: { firstName?: string | null; lastName?: string | null }) {
-  const user = await ensureCustomerAccount(email, names);
-  if (user.role !== 'CUSTOMER') throw new HttpError(400, 'That email belongs to a staff account. Portal access needs a customer account; use a different address.');
-  return user;
-}
-
 /** The account for an email address, created on the spot when there is none. */
 export async function ensureCustomerAccount(email: string, names?: { firstName?: string | null; lastName?: string | null }) {
   const normalized = email.trim().toLowerCase();

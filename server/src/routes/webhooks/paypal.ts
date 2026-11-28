@@ -159,20 +159,7 @@ router.post('/', async (req, res) => {
       // payment on it did complete (a retry after this one), which keeps it.
       const otherPaid = await prisma.payment.count({ where: { orderId: payment.orderId, status: 'CAPTURED', id: { not: payment.id } } });
       let reverted = { count: 0 };
-      if (otherPaid === 0 && payment.order.source === 'retailer') {
-        // A wholesale order unwinds through its own routine: store credit
-        // goes back, whatever the FOC lock raised for it is reversed, and the
-        // shop is told. A shipped order is not cancelled by a bounced payment;
-        // it stays open for the shop to pay again.
-        if (['PENDING', 'PAID'].includes(payment.order.status)) {
-          const { cancelRetailerOrder } = await import('../../lib/pod/catalog.js');
-          const { sendRetailerOrderCancelledEmail } = await import('../../lib/pod/emails.js');
-          await cancelRetailerOrder(payment.orderId, { id: null, name: 'PayPal' }, { by: 'staff', reason: `PayPal did not complete the payment (${reason}).` }).catch((e: any) => console.warn('[paypal-webhook] cancelRetailerOrder failed:', e?.message ?? e));
-          await prisma.order.updateMany({ where: { id: payment.orderId, status: 'CANCELLED' }, data: { paymentStatus: 'FAILED' } });
-          void sendRetailerOrderCancelledEmail(payment.orderId, `PayPal did not complete the payment (${reason}). Place the order again, or reply to this email and we will send a new invoice.`);
-          reverted = { count: 1 };
-        }
-      } else if (otherPaid === 0) {
+      if (otherPaid === 0) {
         reverted = await prisma.order.updateMany({
           where: { id: payment.orderId, status: { in: ['PENDING', 'PAID'] } },
           data: { paymentStatus: 'FAILED', status: 'CANCELLED' },
