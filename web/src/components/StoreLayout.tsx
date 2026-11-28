@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../store/auth';
 import { useCart } from '../store/cart';
 import { useProofCounts } from '../pages/Account';
+import { NetworkStrip } from './NetworkStrip';
 
 export function StoreLayout() {
   const { user, loaded, load, logout } = useAuth();
@@ -186,6 +187,7 @@ export function StoreLayout() {
             </div>
           </div>
           <SocialRow />
+          <NetworkStrip hideOn={/^\/checkout(\/|$)/} />
           <div className="copyright">© {new Date().getFullYear()} Printing Comics. All rights reserved.</div>
         </div>
       </footer>

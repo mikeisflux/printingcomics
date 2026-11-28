@@ -652,3 +652,6 @@ nav[aria-label="Related"] li a, .link-cta { display: inline-block; padding: .4re
   .site-header nav { gap: .55rem; }
   .site-header .desktop-only > .btn.secondary { display: none; }
 }
+
+/* The Divinity Comics network strip, above the copyright line; the loader sizes it. */
+.site-footer .network-strip { margin-top: 1.5rem; }
