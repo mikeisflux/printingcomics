@@ -337,7 +337,7 @@ export function FilePrep() {
             'Use plain black (R0 G0 B0) for small text and fine lines; the RIP builds the rich black for large solids.',
             'Embed every font, or outline/flatten type before export.',
             'Flatten transparency, layers and blend modes; never set white to overprint.',
-            'Export one flattened PDF for the interior and one for the cover. The PDF/X-3 preset (PDF 1.3/1.4, RGB allowed) is the target; no live transparency or masks.',
+            'Export one flattened PDF for the interior and one for the cover: compatibility PDF 1.4, color space RGB (sRGB embedded); no live transparency or masks.',
             'Match the page count to your binding: multiples of 4 for saddle stitch, multiples of 2 for perfect/glue bind.',
             'Name files clearly (e.g. MyComic_interior.pdf, MyComic_cover.pdf) and double-check the page order.',
           ]}
@@ -536,7 +536,7 @@ export function FilePrep() {
             [<strong>Flat 8-bit RGB images</strong>, '16-bit images, JPEG 2000 (JPX), JBIG2, CMYK or spot color.', 'sRGB (or grayscale), 8 bits per channel, profile embedded, ordinary JPEG or ZIP compression. No CMYK: the RIP converts from RGB.'],
             [<strong>Fonts embedded</strong>, 'Any font that is not embedded.', 'Embed and subset every font, or convert text to outlines.'],
             [<strong>Page geometry</strong>, 'Pages that are not the trim plus bleed, spreads, sideways pages, crop marks inside the art.', 'One page per PDF page at trim size plus 0.125″ bleed; TrimBox and BleedBox set if your app offers them.'],
-            [<strong>PDF 1.4 or lower</strong>, 'A PDF version above 1.4.', 'Export with the PDF/X-3 preset (PDF 1.3/1.4, RGB allowed). Newer versions allow live transparency.'],
+            [<strong>PDF 1.4 or lower</strong>, 'A PDF version above 1.4.', 'Export with compatibility set to PDF 1.4 (Acrobat 5), color space RGB. Newer versions allow live transparency.'],
             [<strong>Every page renders</strong>, 'A page that draws an image or form the file does not contain.', 'Re-export from the original document. Splitting or merging PDFs can drop the resources pages depend on.'],
           ]}
         />
@@ -544,7 +544,7 @@ export function FilePrep() {
         <Steps
           items={[
             { title: 'Simplest, and right for comic interiors: rasterize each page', body: 'Export every page as a flat 300 ppi sRGB image with the background filled, then place one image per page as the page\u2019s only content and export the PDF. Nothing can be left live.' },
-            { title: 'Keeping vectors: use the PDF/X-3 preset', body: 'In InDesign, Affinity Publisher, Illustrator or Scribus, export with the PDF/X-3 preset (not X-1a, which forces CMYK), no color conversion, and transparency flattening at high resolution. Photoshop and Clip Studio: flatten the image first, then save as PDF with no layers.' },
+            { title: 'Keeping vectors: export at PDF 1.4 in RGB', body: 'In InDesign, Illustrator or Scribus, the PDF/X-3 preset (not X-1a, which forces CMYK) with no color conversion and transparency flattening at high resolution. In Affinity, use the "PDF (for print)" preset with Color space set to RGB, sRGB embedded and Compatibility PDF 1.4; the Affinity PDF/X presets convert everything to CMYK. Photoshop and Clip Studio: flatten the image first, then save as PDF with no layers.' },
             { title: 'Already have a PDF with transparency? Flatten it', body: 'Acrobat: Print Production → Flattener Preview, or Save As PDF/X-3. Ghostscript: gs -sDEVICE=pdfwrite -dCompatibilityLevel=1.3 -dPDFSETTINGS=/prepress -o flat.pdf in.pdf. Then run the result through the File Checker.' },
             { title: 'Verify', body: 'Open the exported PDF in a second viewer (Acrobat, Chrome, Affinity) and confirm every page shows its art with no Mask layers and no blank pages, then drop it on the File Checker.' },
           ]}
@@ -558,7 +558,7 @@ export function FilePrep() {
       {/* 9 --------------------------------------------------------------- */}
       <Section id="export-pdf" title="Exporting your PDF">
         <p>
-          The finish line is a single flattened, high-resolution PDF in RGB — the <strong>PDF/X-3</strong> preset is the target. Work through these six steps in order, then submit one PDF for the
+          The finish line is a single flattened, high-resolution PDF in RGB at <strong>compatibility PDF 1.4</strong>. Work through these six steps in order, then submit one PDF for the
           interior and one for the cover.
         </p>
         <Steps
@@ -581,7 +581,7 @@ export function FilePrep() {
             },
             {
               title: 'Export the PDF',
-              body: 'Export a single flattened, high-resolution PDF using the PDF/X-3 preset (PDF 1.3/1.4, RGB allowed, no color conversion) — one file for the interior, one for the cover. Our upload refuses files with live transparency, masks, CMYK color or a PDF version above 1.4.',
+              body: 'Export a single flattened, high-resolution PDF at compatibility PDF 1.4 with the color space set to RGB (no color conversion) — one file for the interior, one for the cover. Our upload refuses files with live transparency, masks, CMYK color or a PDF version above 1.4.',
             },
             {
               title: 'Verify',

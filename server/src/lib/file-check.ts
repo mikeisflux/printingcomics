@@ -99,7 +99,7 @@ export function buildReport(args: {
         ? { id, label, status: 'fail', detail: p.detail, reason }
         : { id, label, status: infoWhen ? 'info' : 'pass', detail: infoWhen ? (infoDetail ?? passDetail) : passDetail });
     };
-    line('version', `PDF version ${MAX_PDF_VERSION} or lower (PDF/X-3)`, 'pdf_version', `PDF ${content.version ?? '1.4'}.`);
+    line('version', `PDF version ${MAX_PDF_VERSION} or lower`, 'pdf_version', `PDF ${content.version ?? '1.4'}.`);
     line('color', 'RGB color, no CMYK or spot', 'color_mode', 'No CMYK or spot color found: the Fiery RIP converts from RGB and uses the full gamut of the press.');
     line('transparency', 'No live transparency', 'transparency', 'No soft masks, transparency groups, blend modes or partial opacity.');
     line('masks', 'No masks over the art', 'masks', 'No stencil masks or image masks.');
@@ -139,5 +139,5 @@ export async function checkPrintFile(pdfPath: string, args: { kind: PrintFileKin
 export function describeContentRefusal(fileLabel: string, fileName: string, problems: ContentProblem[]): string {
   const lead = problems.slice(0, 3).map((p) => p.detail).join(' ');
   const more = problems.length > 3 ? ` (${problems.length - 3} more issue${problems.length - 3 === 1 ? '' : 's'} in the full report.)` : '';
-  return `The ${fileLabel} was not accepted: “${fileName}” is not a flat print file. ${lead}${more} Export a flattened PDF in RGB (the PDF/X-3 preset, PDF 1.3/1.4) with fonts embedded, or rasterize each page to a flat ${TARGET_IMAGE_PPI} ppi sRGB image, then run it through our File Checker before uploading again.`;
+  return `The ${fileLabel} was not accepted: “${fileName}” is not a flat print file. ${lead}${more} Export a flattened PDF in RGB — compatibility PDF 1.4, color space RGB with sRGB embedded, fonts embedded (in Affinity use the "PDF (for print)" preset, not PDF/X, which converts to CMYK) — or rasterize each page to a flat ${TARGET_IMAGE_PPI} ppi sRGB image, then run it through our File Checker before uploading again.`;
 }

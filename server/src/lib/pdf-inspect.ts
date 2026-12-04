@@ -334,6 +334,49 @@ async function pageContent(s: Structure, page: PdfObject): Promise<string | null
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const list = (xs: (number | string)[]) => xs.slice(0, 6).join(', ') + (xs.length > 6 ? '…' : '');
+const inches = (w: number, h: number) => `${(Math.round(w * 100) / 100).toString()} × ${(Math.round(h * 100) / 100).toString()} in`;
+
+/** One row of `pdfimages -list`. `obj` is the image object the row belongs to (a soft-mask row carries its image's number). */
+interface ImageRow { page: number; type: string; width: number; height: number; color: string; comp: number; bpc: number; enc: string; obj: number; xppi: number; yppi: number }
+
+async function listImages(pdfPath: string): Promise<ImageRow[] | null> {
+  try {
+    const im = await run('pdfimages', ['-list', pdfPath], 120_000);
+    const rows: ImageRow[] = [];
+    for (const line of im.stdout.split('\n').slice(2)) {
+      const c = line.trim().split(/\s+/);
+      if (c.length < 13 || !/^\d+$/.test(c[0]!)) continue;
+      rows.push({
+        page: Number(c[0]), type: c[2]!, width: Number(c[3]), height: Number(c[4]), color: c[5]!, comp: Number(c[6]), bpc: Number(c[7]), enc: c[8]!,
+        obj: Number(c[c.length - 6]), xppi: Number(c[c.length - 4]), yppi: Number(c[c.length - 3]),
+      });
+    }
+    return rows;
+  } catch { return null; }
+}
+
+/**
+ * A soft mask that is (all but) fully opaque is not transparency: raster
+ * exports keep an alpha channel on a page that once held a transparent
+ * element, with every pixel at 255. Decoded when the mask is a plain 8-bit
+ * Flate stream of a sane size; anything we cannot read counts as live.
+ */
+const OPAQUE_MASK_MIN_FRACTION = 0.995;
+const MAX_MASK_PIXELS = 40_000_000;
+async function softMaskIsOpaque(s: Structure, maskNum: number | null): Promise<boolean> {
+  if (maskNum === null) return false;
+  const obj = s.objects.get(maskNum);
+  if (!obj?.stream) return false;
+  if (Number(dictValue(obj.dict, 'BitsPerComponent') ?? 0) !== 8) return false;
+  const w = Number(dictValue(obj.dict, 'Width') ?? 0); const h = Number(dictValue(obj.dict, 'Height') ?? 0);
+  if (!(w > 0 && h > 0) || w * h > MAX_MASK_PIXELS) return false;
+  const data = await decodeStream(s, obj);
+  if (!data || data.length < w * h) return false;
+  let notOpaque = 0;
+  const limit = Math.floor(w * h * (1 - OPAQUE_MASK_MIN_FRACTION));
+  for (let i = 0; i < w * h; i++) if (data[i]! < 255 && ++notOpaque > limit) return false;
+  return true;
+}
 
 // ---------------------------------------------------------------------------
 // The inspection.
@@ -351,12 +394,14 @@ export async function inspectPdfContent(pdfPath: string): Promise<ContentInspect
     pages = Number(/^Pages:\s+(\d+)/m.exec(info.stdout)?.[1] ?? 0);
   } catch { /* the size check has already opened the file */ }
   if (version && Number(version) > MAX_PDF_VERSION) {
-    problems.push({ reason: 'pdf_version', detail: `The file is PDF ${version}. Export as PDF/X-1a:2003 (PDF 1.3 or 1.4), which has no transparency by definition.` });
+    problems.push({ reason: 'pdf_version', detail: `The file is PDF ${version}. Export with compatibility set to PDF 1.4 (Acrobat 5); PDF 1.5 and newer allow live transparency.` });
   }
 
   // --- the object dictionaries: transparency, masks, CMYK and spot color ---
   const s = await readStructure(pdfPath);
-  let softMasks = 0; let groups = 0; let alphaObjs = 0; let stencils = 0; let imageMasks = 0;
+  const imageRows = await listImages(pdfPath);
+  const softMaskRefs: { num: number; mask: number | null }[] = [];
+  let groups = 0; let alphaObjs = 0; let stencils = 0; let imageMasks = 0;
   let cmykObjs = 0; let spotObjs = 0;
   const blendModes = new Map<string, number>();
   // The PDF/X output intent names a press profile; that one CMYK profile is not content.
@@ -368,7 +413,7 @@ export async function inspectPdfContent(pdfPath: string): Promise<ContentInspect
       if (/\/N\s+4\b/.test(text) && !outputProfiles.has(num)) cmykObjs++;
     } else if (/\/DeviceCMYK\b/.test(text)) cmykObjs++;
     if (/\/Separation\b|\/DeviceN\b/.test(text) && !/\/Type\s*\/OutputIntent\b/.test(text)) spotObjs++;
-    if (/\/SMask(?![A-Za-z])\s*(?!\/None\b)(?:\d+\s+\d+\s+R|<<)/.test(text)) softMasks++;
+    if (/\/SMask(?![A-Za-z])\s*(?!\/None\b)(?:\d+\s+\d+\s+R|<<)/.test(text)) softMaskRefs.push({ num, mask: refNum(dictValue(text, 'SMask')) });
     if (/\/S\s*\/Transparency\b/.test(text)) groups++;
     for (const bm of text.matchAll(/\/BM\s*(\/[A-Za-z]+|\[[^\]]*\])/g)) {
       for (const name of bm[1]!.match(/\/[A-Za-z]+/g) ?? []) {
@@ -381,9 +426,25 @@ export async function inspectPdfContent(pdfPath: string): Promise<ContentInspect
     if (/\/ImageMask\s+true\b/.test(text)) stencils++;
     if (/\/Subtype\s*\/Image\b/.test(text) && /\/Mask(?![A-Za-z])\s*(?:\d+\s+\d+\s+R|\[|<<)/.test(text)) imageMasks++;
   }
-  if (softMasks || groups || blendModes.size || alphaObjs) {
+  // Soft masks that are all but fully opaque are not transparency (see softMaskIsOpaque).
+  const opaqueMaskImages = new Set<number>();
+  const liveMasks: { num: number }[] = [];
+  for (const ref of softMaskRefs) {
+    if (await softMaskIsOpaque(s, ref.mask)) opaqueMaskImages.add(ref.num); else liveMasks.push({ num: ref.num });
+  }
+  // A transparency-group tag on its own (every page of an Affinity or InDesign
+  // export carries one) is a wrapper, not live content; it only matters next
+  // to something that actually blends.
+  if (liveMasks.length || blendModes.size || alphaObjs) {
     const bits: string[] = [];
-    if (softMasks) bits.push(plural(softMasks, 'soft mask', 'soft masks'));
+    if (liveMasks.length) {
+      const where = liveMasks.map((m) => {
+        const row = imageRows?.find((r) => r.obj === m.num && r.type === 'image');
+        if (!row || !(row.xppi > 0 && row.yppi > 0)) return null;
+        return `page ${row.page} (an image about ${inches(row.width / row.xppi, row.height / row.yppi)} with a transparent background)`;
+      }).filter((x): x is string => !!x);
+      bits.push(where.length ? `${plural(liveMasks.length, 'soft mask', 'soft masks')} on ${list(where)}` : plural(liveMasks.length, 'soft mask', 'soft masks'));
+    }
     if (groups) bits.push(plural(groups, 'transparency group'));
     if (blendModes.size) bits.push(`blend mode ${[...blendModes.keys()].join('/')} on ${plural([...blendModes.values()].reduce((a, b) => a + b, 0), 'object')}`);
     if (alphaObjs) bits.push(`opacity below 100% on ${plural(alphaObjs, 'object')}`);
@@ -440,19 +501,15 @@ export async function inspectPdfContent(pdfPath: string): Promise<ContentInspect
 
   // --- images: resolution and format (pdfimages -list) ---
   let images = 0;
-  try {
-    const im = await run('pdfimages', ['-list', pdfPath], 120_000);
+  if (imageRows) {
     const low: { page: number; ppi: number }[] = [];
     const sixteen: number[] = []; const jpx: number[] = []; const jbig: number[] = []; const maskImgs: number[] = []; const cmykImgs: number[] = [];
-    for (const line of im.stdout.split('\n').slice(2)) {
-      const c = line.trim().split(/\s+/);
-      if (c.length < 13 || !/^\d+$/.test(c[0]!)) continue;
+    for (const row of imageRows) {
       images++;
-      const page = Number(c[0]); const type = c[2]!; const width = Number(c[3]); const height = Number(c[4]);
-      const bpc = Number(c[7]); const enc = c[8]!; const xppi = Number(c[c.length - 4]); const yppi = Number(c[c.length - 3]);
+      const { page, type, width, height, bpc, enc, xppi, yppi, color, comp } = row;
+      if (type === 'smask' && opaqueMaskImages.has(row.obj)) continue;
       if (type === 'smask' || type === 'stencil' || type === 'mask') maskImgs.push(page);
       if (type !== 'image') continue;
-      const color = c[5]!; const comp = Number(c[6]);
       if (color === 'cmyk' || color === 'sep' || color === 'devn' || (color === 'icc' && comp === 4) || (color === 'index' && comp === 4)) cmykImgs.push(page);
       if (bpc === 16) sixteen.push(page);
       if (enc === 'jpx') jpx.push(page);
@@ -480,7 +537,7 @@ export async function inspectPdfContent(pdfPath: string): Promise<ContentInspect
     if (maskImgs.length && !problems.some((p) => p.reason === 'masks' || p.reason === 'transparency')) {
       problems.push({ reason: 'masks', detail: `Masked images on ${plural(new Set(maskImgs).size, 'page')} ${list([...new Set(maskImgs)])}. Composite art onto its background before placing it.` });
     }
-  } catch { /* pdfimages unavailable: the dictionary scan above still ran */ }
+  }
 
   // --- fonts (pdffonts) ---
   let fonts = 0;

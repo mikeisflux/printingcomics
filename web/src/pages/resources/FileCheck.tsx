@@ -161,10 +161,10 @@ export function FileCheck() {
           <li><strong>Flat content.</strong> No soft masks, transparency groups, blend modes or partial opacity; no stencil or image masks; pages drawn directly, not wrapped in a form with a clipping mask.</li>
           <li><strong>Images.</strong> 300 ppi at the printed size (minimum 250), 8-bit, no JPEG 2000 or JBIG2.</li>
           <li><strong>Color.</strong> RGB (sRGB) throughout: no CMYK, no spot colors. Converting to CMYK yourself clips the colors to an offset-press gamut before we ever see them, and the Fiery then faithfully prints that smaller gamut, so the result is flat and dull. Hand us RGB and the RIP uses the full gamut of the press.</li>
-          <li><strong>Fonts</strong> embedded or outlined. <strong>PDF version</strong> 1.4 or lower (the PDF/X-3 preset). Every resource a page draws is present in the file.</li>
+          <li><strong>Fonts</strong> embedded or outlined. <strong>PDF version</strong> 1.4 or lower. Every resource a page draws is present in the file.</li>
         </ul>
         <Callout kind="tip" title="Make it pass first time">
-          Build on the <Link to="/resources/templates">template</Link> for your size, keep it in RGB, and export with the PDF/X-3 preset, transparency flattened. The <Link to="/resources/file-prep#flat">File Prep guide</Link> has the settings for each app.
+          Build on the <Link to="/resources/templates">template</Link> for your size, keep it in RGB, and export at compatibility PDF 1.4 with the color space set to RGB, transparency flattened. The <Link to="/resources/file-prep#flat">File Prep guide</Link> has the settings for each app.
         </Callout>
       </Section>
 

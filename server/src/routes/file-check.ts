@@ -66,9 +66,10 @@ router.post('/', limiter, upload.single('file'), async (req, res) => {
     const problem = await popplerProblem();
     if (problem) throw new HttpError(503, 'The checker is not available right now. Please try again later.');
     const report = await checkPrintFile(file.path, { kind, spec, expectedPages });
+    // The file lives on this server only for the length of the check: gone before the answer goes out.
+    await fs.unlink(file.path).catch(() => undefined);
     res.json({ report, file: { name: file.originalname, size: file.size }, kind, format: spec ? { key: spec.key, label: spec.label, templateUrl: spec.template?.path ?? null } : null, help: FLAT_FILE_HELP, deleted: true });
   } finally {
-    // The file lives on this server only for the length of the check.
     await fs.unlink(file.path).catch(() => undefined);
   }
 });
