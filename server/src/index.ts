@@ -41,6 +41,7 @@ import easypostWebhookRoutes from './routes/webhooks/easypost.js';
 import adjustmentRoutes from './routes/adjustments.js';
 import previewRoutes from './routes/previews.js';
 import v1Routes from './routes/v1/index.js';
+import agentRoutes from './routes/agent.js';
 import { attachAllGuestOrders } from './lib/customer-accounts.js';
 import { normalizeStoredMethodNames } from './lib/method-names.js';
 import { backfillEmailThreads } from './lib/email-threads.js';
@@ -108,6 +109,8 @@ app.use('/api/webhooks/mailgun', mailgunWebhookRoutes);
 app.use('/api/webhooks/paypal', paypalWebhookRoutes);
 app.use('/api/webhooks/easypost', easypostWebhookRoutes);
 app.use('/api/admin', adminRoutes);
+// Agent API for the NAS MCP server / Claude (env-key auth, see routes/agent.ts).
+app.use('/api/agent', agentRoutes);
 
 // Public, key-authenticated developer API (orders, catalog, pricing,
 // shipping). Heavier rate limit since integrators may bulk-submit orders.
